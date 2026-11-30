@@ -85,6 +85,10 @@ public:
               // as a normal call in the middle of a machine-level basic block.
               continue;
             }
+            if (F && F->getName().starts_with(YK_PROMOTE_PREFIX)) {
+              // yk_promote*() is not traced.
+              continue;
+            }
             if (F && F->getName() == "llvm.frameaddress.p0") {
               // This call is always inlined so we don't need to split the
               // block here.
