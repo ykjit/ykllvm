@@ -1,9 +1,7 @@
 //===- SplitBlocksAfterCalls.cpp -===//
 //
-// Makes function calls effectively terminators by splitting blocks after each
-// call. This ensures that there can only be at most one call per block. This
-// is used in order to detect recursion and external function calls within a
-// trace.
+// Makes (directly or indirectly) traceable function calls terminators by
+// splitting blocks after each call.
 
 #include "llvm/Transforms/Yk/SplitBlocksAfterCalls.h"
 #include "llvm/IR/BasicBlock.h"
@@ -13,6 +11,7 @@
 #include "llvm/IR/Verifier.h"
 #include "llvm/InitializePasses.h"
 #include "llvm/Pass.h"
+#include "llvm/Support/Yk.h"
 #include "llvm/Transforms/Yk/ControlPoint.h"
 #include "llvm/YkIR/YkIRWriter.h"
 
@@ -81,6 +80,15 @@ public:
             // block after them?
             CallInst *CI = cast<CallInst>(&I);
             Function *F = CI->getCalledFunction();
+            if (F && F->getName() == YK_IS_INTERPRETING) {
+              // yk_is_interpreting() is not traced and thus can safely appear
+              // as a normal call in the middle of a machine-level basic block.
+              continue;
+            }
+            if (F && F->getName().starts_with(YK_PROMOTE_PREFIX)) {
+              // yk_promote*() is not traced.
+              continue;
+            }
             if (F && F->getName() == "llvm.frameaddress.p0") {
               // This call is always inlined so we don't need to split the
               // block here.
