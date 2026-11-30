@@ -34,3 +34,21 @@ define dso_local i32 @main(i32 noundef %0) #0 {
 attributes #0 = { noinline nounwind optnone uwtable "frame-pointer"="all" "min-legal-vector-width"="0" "no-trapping-math"="true" "stack-protector-buffer-size"="8" "target-cpu"="x86-64" "target-features"="+cx8,+fxsr,+mmx,+sse,+sse2,+x87" "tune-cpu"="generic" }
 attributes #1 = { nocallback nofree nosync nounwind speculatable willreturn memory(none) }
 attributes #2 = { "frame-pointer"="all" "no-trapping-math"="true" "stack-protector-buffer-size"="8" "target-cpu"="x86-64" "target-features"="+cx8,+fxsr,+mmx,+sse,+sse2,+x87" "tune-cpu"="generic" }
+
+declare i1 @yk_is_interpreting()
+
+; yk_is_interpreting() is allowed within a machine-level basic block.
+; CHECK-LABEL: define i32 @state_query(
+; CHECK: %mode = call i1 @yk_is_interpreting()
+; CHECK-NEXT: br i1 %mode, label %interp, label %trace
+; CHECK: %v = call i32 @foo(
+; CHECK-NEXT: br label
+define i32 @state_query(i32 %x) #0 {
+  %mode = call i1 @yk_is_interpreting()
+  br i1 %mode, label %interp, label %trace
+interp:
+  %v = call i32 @foo(i32 %x)
+  ret i32 %v
+trace:
+  ret i32 %x
+}
