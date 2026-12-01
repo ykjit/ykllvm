@@ -15,6 +15,7 @@
 #include "llvm/IR/Verifier.h"
 #include "llvm/InitializePasses.h"
 #include "llvm/Pass.h"
+#include "llvm/Transforms/Yk/ConditionalPromoteCalls.h"
 #include "llvm/Transforms/Yk/ControlPoint.h"
 #include "llvm/Transforms/Yk/LivenessAnalysis.h"
 #include "llvm/YkIR/YkIRWriter.h"
@@ -65,6 +66,13 @@ public:
 
       LivenessAnalysis LA(&F);
       for (BasicBlock &BB : F) {
+        if (hasPromotePurpose(&BB.front(), YK_PROMOTE_CHECK_BB)) {
+          // Promotions are preceded by an "are we tracing?" check. If these
+          // fail, we don't deopt: we jump to another block. We thus don't need
+          // a stackmap for these.
+          continue;
+        }
+
         for (Instruction &I : BB) {
           if (isa<CallInst>(I)) {
             CallInst &CI = cast<CallInst>(I);

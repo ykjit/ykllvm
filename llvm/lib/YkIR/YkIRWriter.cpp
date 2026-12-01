@@ -335,17 +335,6 @@ enum BBPurpose {
   BBPurposeSerialise,
 };
 
-// Check if an instruction has a specific promote block purpose metadata
-// (from ConditionalPromoteCalls).
-bool hasPromotePurpose(Instruction *I, const char *Purpose) {
-  if (MDNode *MD = I->getMetadata(YK_PROMOTE_BB_PURPOSE_MD)) {
-    if (auto *S = dyn_cast<MDString>(MD->getOperand(0))) {
-      return S->getString() == Purpose;
-    }
-  }
-  return false;
-}
-
 // An entry in the basic block cache.
 struct BBCacheEntry {
   // The purpose of the block.

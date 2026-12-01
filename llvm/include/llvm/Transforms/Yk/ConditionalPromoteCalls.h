@@ -23,7 +23,12 @@
 
 namespace llvm {
 
+class Instruction;
+
 ModulePass *createYkConditionalPromoteCallsPass();
+// Check if an instruction has a specific promote block purpose metadata
+// (from ConditionalPromoteCalls).
+bool hasPromotePurpose(Instruction *I, const char *Purpose);
 
 } // namespace llvm
 
