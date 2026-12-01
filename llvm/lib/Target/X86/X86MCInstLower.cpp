@@ -54,6 +54,7 @@
 #include "llvm/Transforms/CFGuard.h"
 #include "llvm/Transforms/Instrumentation/AddressSanitizer.h"
 #include "llvm/Transforms/Instrumentation/AddressSanitizerCommon.h"
+#include "llvm/Transforms/Yk/ControlPoint.h"
 #include <string>
 
 using namespace llvm;
@@ -65,6 +66,9 @@ static cl::opt<unsigned> BranchHintProbabilityThreshold(
     "branch-hint-probability-threshold",
     cl::desc("The probability threshold of enabling branch hint."),
     cl::init(50), cl::Hidden);
+static cl::opt<bool> YkControlPointNullOpt(
+    "yk-controlpoint-null-opt", cl::init(false),
+    cl::desc("When possible, avoid calling the control point with null YkLocations"));
 
 namespace {
 
@@ -1095,6 +1099,34 @@ void X86AsmPrinter::LowerPATCHPOINT(const MachineInstr &MI,
     if (Subtarget->useIndirectThunkCalls())
       report_fatal_error(
           "Lowering patchpoint with thunks not yet implemented.");
+
+    constexpr unsigned CheckedCallBytes = 4 + 2 + 6;
+    if (YkControlPointNullOpt && CalleeMO.isGlobal() &&
+        CalleeMO.getGlobal()->getName() == YK_NEW_CONTROL_POINT &&
+        Subtarget->isTarget64BitLP64() &&
+        Subtarget->getTargetTriple().isOSBinFormatELF() &&
+        opers.getNumPatchBytes() >= CheckedCallBytes) {
+      // Check whether the location is null _before_ calling yk_control_point.
+      EmitAndCountInstruction(MCInstBuilder(X86::CMP64mi8)
+                                  .addReg(X86::RSI)
+                                  .addImm(1)
+                                  .addReg(0)
+                                  .addImm(0)
+                                  .addReg(0)
+                                  .addImm(0));
+      OutStreamer->emitBinaryData("\x74\x06");
+      MCSymbol *Sym = MCIL.GetSymbolFromOperand(CalleeMO);
+      const MCExpr *Expr = MCSymbolRefExpr::create(Sym, X86::S_GOTPCREL, Ctx);
+      EmitAndCountInstruction(MCInstBuilder(X86::CALL64m)
+                                  .addReg(X86::RIP)
+                                  .addImm(1)
+                                  .addReg(0)
+                                  .addExpr(Expr)
+                                  .addReg(0));
+      emitX86Nops(*OutStreamer, opers.getNumPatchBytes() - CheckedCallBytes,
+                  Subtarget);
+      return;
+    }
 
     if (UseGOTPCREL) {
       // Emit: mov symbol@GOTPCREL(%rip), %ScratchReg
