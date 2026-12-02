@@ -27,6 +27,7 @@
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Support/Endian.h"
 #include "llvm/Support/ErrorHandling.h"
+#include "llvm/Transforms/Yk/BasicBlockTracer.h"
 #include "llvm/Transforms/Yk/ConditionalPromoteCalls.h"
 #include "llvm/Transforms/Yk/ControlPoint.h"
 #include "llvm/Transforms/Yk/Idempotent.h"
@@ -1088,6 +1089,11 @@ private:
       serialiseOpcode(OpCodeBr);
       // successor:
       serialiseBlockLabel(I->getSuccessor(0));
+    } else if (branchesOnPrecedingYkIsInterpreting(*I)) {
+      // opcode:
+      serialiseOpcode(OpCodeBr);
+      // successor:
+      serialiseBlockLabel(I->getSuccessor(1));
     } else {
       // opcode:
       serialiseOpcode(OpCodeCondBr);

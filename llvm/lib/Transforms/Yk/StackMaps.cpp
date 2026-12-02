@@ -15,6 +15,7 @@
 #include "llvm/IR/Verifier.h"
 #include "llvm/InitializePasses.h"
 #include "llvm/Pass.h"
+#include "llvm/Transforms/Yk/BasicBlockTracer.h"
 #include "llvm/Transforms/Yk/ConditionalPromoteCalls.h"
 #include "llvm/Transforms/Yk/ControlPoint.h"
 #include "llvm/Transforms/Yk/LivenessAnalysis.h"
@@ -132,7 +133,9 @@ public:
               SMCalls.push_back({I.getNextNode(), std::move(Live)});
             }
           } else if ((isa<BranchInst>(I) &&
-                      cast<BranchInst>(I).isConditional()) ||
+                      cast<BranchInst>(I).isConditional() &&
+                      !branchesOnPrecedingYkIsInterpreting(
+                          cast<BranchInst>(I))) ||
                      isa<SwitchInst>(I)) {
             SMCalls.push_back({&I, LA.getLiveVarsBefore(&I)});
           }
