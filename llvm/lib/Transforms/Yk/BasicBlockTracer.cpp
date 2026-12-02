@@ -53,6 +53,16 @@ using namespace llvm;
 namespace llvm {
 void initializeYkBasicBlockTracerPass(PassRegistry &);
 
+bool branchesOnPrecedingYkIsInterpreting(const BranchInst &Branch) {
+  if (Branch.isConditional() && Branch.getPrevNode() == Branch.getCondition()) {
+    if (auto *Call = dyn_cast<CallInst>(Branch.getCondition())) {
+      Function *F = Call->getCalledFunction();
+      return F && F->isDeclaration() && F->getName() == YK_IS_INTERPRETING;
+    }
+  }
+  return false;
+}
+
 GlobalVariable *getOrCreateThreadTracingState(Module &M) {
   LLVMContext &Context = M.getContext();
   Type *I8Ty = Type::getInt8Ty(Context);
@@ -93,6 +103,8 @@ bool needsRecord(BasicBlock &BB, DominatorTree &DT) {
     return true;
   return llvm::any_of(predecessors(&BB), [&](BasicBlock *Pred) {
     auto *Branch = dyn_cast<BranchInst>(Pred->getTerminator());
+    if (Branch && branchesOnPrecedingYkIsInterpreting(*Branch))
+      return Branch->getSuccessor(1) == &BB;
     return Branch == nullptr || !Branch->isUnconditional() ||
            tracingMayDivergeAt(*Pred) || DT.dominates(&BB, Pred);
   });

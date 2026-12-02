@@ -16,10 +16,15 @@
 
 namespace llvm {
 
+class BranchInst;
 class GlobalVariable;
 class Module;
 
 ModulePass *createYkBasicBlockTracerPass();
+
+/// Returns true if `Branch` depends on the outcome of a `yk_is_interpreting`
+/// check in the instruction before the `Branch`.
+bool branchesOnPrecedingYkIsInterpreting(const BranchInst &Branch);
 
 /// Get or create the __yk_thread_tracing_state thread-local variable.
 /// This TLS variable is shared between ConditionalPromoteCalls and

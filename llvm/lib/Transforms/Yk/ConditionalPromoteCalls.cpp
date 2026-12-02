@@ -71,6 +71,15 @@ using namespace llvm;
 
 namespace llvm {
 void initializeYkConditionalPromoteCallsPass(PassRegistry &);
+
+bool hasPromotePurpose(Instruction *I, const char *Purpose) {
+  if (MDNode *MD = I->getMetadata(YK_PROMOTE_BB_PURPOSE_MD)) {
+    if (auto *S = dyn_cast<MDString>(MD->getOperand(0))) {
+      return S->getString() == Purpose;
+    }
+  }
+  return false;
+}
 } // namespace llvm
 
 namespace {
