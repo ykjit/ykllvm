@@ -27,6 +27,7 @@
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Support/Endian.h"
 #include "llvm/Support/ErrorHandling.h"
+#include "llvm/Transforms/Yk/BasicBlockTracer.h"
 #include "llvm/Transforms/Yk/ConditionalPromoteCalls.h"
 #include "llvm/Transforms/Yk/ControlPoint.h"
 #include "llvm/Transforms/Yk/Idempotent.h"
@@ -334,17 +335,6 @@ enum BBPurpose {
   // This block is serialised (into yk AOT IR).
   BBPurposeSerialise,
 };
-
-// Check if an instruction has a specific promote block purpose metadata
-// (from ConditionalPromoteCalls).
-bool hasPromotePurpose(Instruction *I, const char *Purpose) {
-  if (MDNode *MD = I->getMetadata(YK_PROMOTE_BB_PURPOSE_MD)) {
-    if (auto *S = dyn_cast<MDString>(MD->getOperand(0))) {
-      return S->getString() == Purpose;
-    }
-  }
-  return false;
-}
 
 // An entry in the basic block cache.
 struct BBCacheEntry {
@@ -1099,6 +1089,11 @@ private:
       serialiseOpcode(OpCodeBr);
       // successor:
       serialiseBlockLabel(I->getSuccessor(0));
+    } else if (branchesOnPrecedingYkIsInterpreting(*I)) {
+      // opcode:
+      serialiseOpcode(OpCodeBr);
+      // successor:
+      serialiseBlockLabel(I->getSuccessor(1));
     } else {
       // opcode:
       serialiseOpcode(OpCodeCondBr);

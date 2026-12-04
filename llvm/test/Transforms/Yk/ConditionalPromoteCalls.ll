@@ -1,5 +1,6 @@
 ; RUNNING TEST EXAMPLE: llvm-lit llvm/test/Transforms/Yk/ConditionalPromoteCalls.ll
 ; RUN: llc -stop-after yk-conditional-promote-calls-pass --yk-conditional-promote-calls < %s | FileCheck %s
+; RUN: llc -stop-after yk-stackmaps -yk-conditional-promote-calls -yk-insert-stackmaps < %s | FileCheck %s --check-prefix=MAP
 
 ; Test that the ConditionalPromoteCalls pass transforms promote calls to check the
 ; thread-local tracing state before making the call.
@@ -18,6 +19,14 @@ declare i32 @__yk_promote_i32(i32)
 ; Declare the idempotent promote function
 declare i32 @__yk_idempotent_promote_i32(i32)
 
+; Check that the (non-deopting!) "are we tracing check" before a promotion call does
+; not have a stackmap.
+; MAP-LABEL: define dso_local i32 @test_promote(
+; MAP: entry.promote.check:
+; MAP-NOT: @llvm.experimental.stackmap
+; MAP: br i1
+; MAP: %promoted = call i32 @__yk_promote_i32
+; MAP-NEXT: call void (i64, i32, ...) @llvm.experimental.stackmap({{.*}}i32 %promoted)
 ; CHECK-LABEL: @test_promote
 ; CHECK: entry:
 ; CHECK:   br label %entry.promote.check
