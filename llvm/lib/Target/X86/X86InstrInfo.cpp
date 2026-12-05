@@ -691,7 +691,9 @@ Register X86InstrInfo::isLoadFromStackSlot(const MachineInstr &MI,
 Register X86InstrInfo::isLoadFromStackSlotPostFE(const MachineInstr &MI,
                                                  int &FrameIndex) const {
   TypeSize Dummy = TypeSize::getZero();
-  if (isFrameLoadOpcode(MI.getOpcode(), Dummy)) {
+  // Recognise areload widened by `X86FixupBWInsts` with `ZExtReload` as stack reaload.
+  if (isFrameLoadOpcode(MI.getOpcode(), Dummy) ||
+      MI.getFlag(MachineInstr::ZExtReload)) {
     if (Register Reg = isLoadFromStackSlot(MI, FrameIndex))
       return Reg;
     // Check for post-frame index elimination operations
