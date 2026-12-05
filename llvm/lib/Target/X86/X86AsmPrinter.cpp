@@ -56,6 +56,7 @@
 #include "llvm/YkIR/YkIRWriter.h"
 
 #include <map>
+#include <set>
 #include <cstdint>
 
 using namespace llvm;
@@ -120,7 +121,22 @@ void processInstructions(
     DisjointLocationSets &SpillMap,
     std::map<const MachineInstr *, DisjointLocationSets> &StackmapSpillMaps
   ) {
+  std::set<int> ZExt8Regs;
   for (const MachineInstr &Instr : MBB->instrs()) {
+    if (Instr.isKill())
+      continue;
+    // Zero-extending the low byte of a register that holds a zero-extended
+    // byte gives the destination the same value, so it is a copy.
+    bool ZExtCopy = false;
+    if (Instr.getOpcode() == X86::MOVZX32rr8) {
+      const Register Src = Instr.getOperand(1).getReg();
+      ZExtCopy = !X86::GR8_ABCD_HRegClass.contains(Src) && ZExt8Regs.count(getDwarfRegNum(Src, TRI)) == 1;
+    }
+    for (const MachineOperand &MO : Instr.all_defs())
+      ZExt8Regs.erase(getDwarfRegNumFallible(MO.getReg(), TRI));
+    if (Instr.getOpcode() == X86::MOVZX32rm8)
+      ZExt8Regs.insert(getDwarfRegNum(Instr.getOperand(0).getReg(), TRI));
+
     // At each stackmap call, save the current mapping so it can later be
     // encoded in the stackmap when it is lowered.
     if (Instr.getOpcode() == TargetOpcode::STACKMAP || Instr.getOpcode() == TargetOpcode::PATCHPOINT) {
@@ -142,7 +158,7 @@ void processInstructions(
     // Copying a value from one register B to another A, creates a mapping from
     // A to B. If A is tracked by the stackmap, then B will also be tracked and
     // assigned the same value during deoptimisation.
-    if (Instr.isMoveReg()) {
+    if (Instr.isMoveReg() || ZExtCopy) {
       const MachineOperand Lhs = Instr.getOperand(0);
       const MachineOperand Rhs = Instr.getOperand(1);
       assert(Lhs.isReg() && "Is register.");
