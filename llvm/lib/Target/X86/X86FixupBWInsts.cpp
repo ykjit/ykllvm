@@ -75,6 +75,8 @@ static cl::opt<bool>
                  cl::desc("Change byte and word instructions to larger sizes"),
                  cl::init(true), cl::Hidden);
 
+extern bool YkStackMapAdditionalLocs;
+
 namespace {
 class X86FixupBWInstImpl {
 public:
@@ -303,6 +305,12 @@ MachineInstr *X86FixupBWInstImpl::tryReplaceLoad(unsigned New32BitOpcode,
     MIB.add(MI->getOperand(i));
 
   MIB.setMemRefs(MI->memoperands());
+
+  // Rewritten zero-extended loads are marked here as `ZExtReload` so that
+  // they can be later recognised as reloads in yk additional locations analysis.
+  int FI;
+  if (YkStackMapAdditionalLocs && TII->isLoadFromStackSlotPostFE(*MI, FI))
+    MIB->setFlag(MachineInstr::ZExtReload);
 
   // If it was debug tracked, record a substitution.
   if (unsigned OldInstrNum = MI->peekDebugInstrNum()) {
