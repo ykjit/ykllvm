@@ -1310,6 +1310,7 @@ public:
     case CK_ARCReclaimReturnedObject:
     case CK_ARCExtendBlockObject:
     case CK_CopyAndAutoreleaseBlockObject:
+    case CK_BoundMemberFunctionToFunctionPointer:
       return nullptr;
 
     // These don't need to be handled here because Evaluate knows how to
