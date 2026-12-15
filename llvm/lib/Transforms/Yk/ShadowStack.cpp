@@ -446,7 +446,8 @@ public:
               // Assuming this is setjmp() or similar, after the call, restore
               // the shadow stack pointer if a longjmp() happened.
               if ((CF->getName() == "setjmp") || (CF->getName() == "_setjmp") ||
-                  (CF->getName() == "sigsetjmp")) {
+                  (CF->getName() == "sigsetjmp") ||
+                  (CF->getName() == "__sigsetjmp")) {
 
                 BasicBlock *SetJmpBB = I.getParent();
                 BasicBlock *DoneBB = SetJmpBB->splitBasicBlock(I.getNextNode());
