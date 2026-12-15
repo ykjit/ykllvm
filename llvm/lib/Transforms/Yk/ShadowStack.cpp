@@ -82,10 +82,12 @@
 // would be restored after a longjmp.
 
 #include "llvm/Transforms/Yk/ShadowStack.h"
+#include "llvm/ADT/STLExtras.h"
 #include "llvm/IR/BasicBlock.h"
 #include "llvm/IR/DIBuilder.h"
 #include "llvm/IR/DataLayout.h"
 #include "llvm/IR/DebugInfoMetadata.h"
+#include "llvm/IR/Dominators.h"
 #include "llvm/IR/Function.h"
 #include "llvm/IR/IRBuilder.h"
 #include "llvm/IR/Instructions.h"
@@ -298,30 +300,35 @@ public:
   // Returns a vector of the GEP instructions that replaced the original
   // allocas.
   std::vector<GetElementPtrInst *>
-  rewriteAllocas(DataLayout &DL, AllocaVector &Allocas, Value *SSPtr) {
+  rewriteAllocas(const DominatorTree *DT, AllocaVector &Allocas, Value *SSPtr) {
     std::vector<GetElementPtrInst *> Instructions;
     for (auto [AI, Off] : Allocas) {
+      Instruction *InsertBefore = AI;
       // If the alloca was annotated by lifetime intrinsics, we have to erase
       // them or LLVM gets upset:
       // "llvm.lifetime.start/end can only be used on alloca or poison"
       std::vector<IntrinsicInst *> Delete;
       for (User *U : AI->users()) {
-        if (IntrinsicInst *II = dyn_cast<IntrinsicInst>(U)) {
-          Intrinsic::ID ID = II->getIntrinsicID();
-          if (ID == Intrinsic::lifetime_start ||
-              ID == Intrinsic::lifetime_end) {
-            Delete.push_back(II);
-          }
+        if (auto *II = dyn_cast<LifetimeIntrinsic>(U)) {
+          Delete.push_back(II);
+          // Delay computing the shadow stack address until after
+          // lifetime.start (unless -- and this can happen! -- a GEP precedes
+          // it).
+          if (DT && II->getIntrinsicID() == Intrinsic::lifetime_start &&
+              llvm::all_of(AI->uses(), [&](const Use &Op) {
+                return Op.getUser() == II || DT->dominates(II, Op);
+              }))
+            InsertBefore = II;
         }
       }
+      GetElementPtrInst *GEP = GetElementPtrInst::Create(
+          Int8Ty, SSPtr, {ConstantInt::get(Int32Ty, Off)}, "",
+          InsertBefore->getIterator());
       for (IntrinsicInst *D : Delete) {
         D->removeFromParent();
         D->deleteValue();
       }
 
-      GetElementPtrInst *GEP = GetElementPtrInst::Create(
-          Int8Ty, SSPtr, {ConstantInt::get(Int32Ty, Off)}, "",
-          AI->getIterator());
       AI->replaceAllUsesWith(GEP);
       AI->removeFromParent();
       AI->deleteValue();
@@ -366,7 +373,7 @@ public:
     std::vector<ReturnInst *> MainRets;
     size_t SFrameSize = analyseFunction(*Main, DL, MainAllocas, MainRets);
     CallInst *Stack = insertMainPrologue(Main, SFrameSize);
-    auto MainGEPs = rewriteAllocas(DL, MainAllocas, Stack);
+    auto MainGEPs = rewriteAllocas(nullptr, MainAllocas, Stack);
   }
 
   bool run(Module &M) {
@@ -419,7 +426,8 @@ public:
       if (SFrameSize > 0) {
         Value *InitSSPtr = insertShadowPrologue(F, SFrameSize);
         insertShadowDbgInfo(F, DL, SFrameSize, InitSSPtr);
-        rewriteAllocas(DL, Allocas, InitSSPtr);
+        DominatorTree DT(F);
+        rewriteAllocas(&DT, Allocas, InitSSPtr);
         insertShadowEpilogues(Rets, InitSSPtr);
       }
     }
