@@ -21,14 +21,13 @@ declare ptr @yk_location_new();
 ; CHECK-NEXT:   %0 = load ptr, ptr @shadowstack_0, align 8
 ; CHECK-NEXT:   %1 = getelementptr i8, ptr %0, i32 16
 ; CHECK-NEXT:   store ptr %1, ptr @shadowstack_0, align 8
-; CHECK-NEXT:   %2 = getelementptr i8, ptr %0, i32 0
-; CHECK-NEXT:   %3 = getelementptr i8, ptr %0, i32 4
-; CHECK-NEXT:   %4 = getelementptr i8, ptr %0, i32 8
-; CHECK-NEXT:   %5 = getelementptr i8, ptr %0, i32 12
+; CHECK-NEXT:   %2 = getelementptr i8, ptr %0, i32 4
+; CHECK-NEXT:   %3 = getelementptr i8, ptr %0, i32 8
+; CHECK-NEXT:   %4 = getelementptr i8, ptr %0, i32 12
 ; CHECK:       return:
-; CHECK-NEXT:    %11 = load i32, ptr %2, align 4
+; CHECK-NEXT:    %10 = load i32, ptr %0, align 4
 ; CHECK-NEXT:    store ptr %0, ptr @shadowstack_0, align 8
-; CHECK-NEXT:    ret i32 %11
+; CHECK-NEXT:    ret i32 %10
 ; CHECK-NEXT:  }
 define dso_local i32 @f(i32 noundef %x, i32 noundef %y, i32 noundef %z) noinline optnone {
 entry:
@@ -85,14 +84,13 @@ entry:
 ; CHECK-NEXT:    %1 = getelementptr i8, ptr %0, i32 32
 ; CHECK-NEXT:    store ptr %0, ptr @shadowstack_head, align 8
 ; CHECK-NEXT:    store ptr %1, ptr @shadowstack_0, align 8
-; CHECK-NEXT:    %2 = getelementptr i8, ptr %0, i32 0
-; CHECK-NEXT:    %3 = getelementptr i8, ptr %0, i32 4
-; CHECK-NEXT:    %4 = getelementptr i8, ptr %0, i32 8
-; CHECK-NEXT:    %5 = getelementptr i8, ptr %0, i32 16
-; CHECK-NEXT:    %6 = getelementptr i8, ptr %0, i32 28
+; CHECK-NEXT:    %2 = getelementptr i8, ptr %0, i32 4
+; CHECK-NEXT:    %3 = getelementptr i8, ptr %0, i32 8
+; CHECK-NEXT:    %4 = getelementptr i8, ptr %0, i32 16
+; CHECK-NEXT:    %5 = getelementptr i8, ptr %0, i32 28
 ; CHECK-NEXT:    %mt_stack = alloca ptr, align 8
 ; CHECK-NEXT:    %loc_stack = alloca %struct.YkLocation, align 8
-; CHECK:         %lrv = load i32, ptr %2, align 4
+; CHECK:         %lrv = load i32, ptr %0, align 4
 ; --- remember, main() has no shadow epilogue! ---
 ; CHECK-NEXT:    ret i32 %lrv
 ; CHECK-NEXT:  }
