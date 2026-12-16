@@ -97,6 +97,7 @@
 #include "llvm/IR/Verifier.h"
 #include "llvm/InitializePasses.h"
 #include "llvm/Pass.h"
+#include "llvm/Transforms/Utils/Local.h"
 #include "llvm/Transforms/Yk/ControlPoint.h"
 #include "llvm/YkIR/YkIRWriter.h"
 
@@ -297,11 +298,8 @@ public:
   }
 
   // Replace alloca instructions with shadow stack accesses.
-  // Returns a vector of the GEP instructions that replaced the original
-  // allocas.
-  std::vector<GetElementPtrInst *>
-  rewriteAllocas(const DominatorTree *DT, AllocaVector &Allocas, Value *SSPtr) {
-    std::vector<GetElementPtrInst *> Instructions;
+  void rewriteAllocas(const DominatorTree *DT, AllocaVector &Allocas,
+                      Value *SSPtr) {
     for (auto [AI, Off] : Allocas) {
       Instruction *InsertBefore = AI;
       // If the alloca was annotated by lifetime intrinsics, we have to erase
@@ -321,20 +319,23 @@ public:
             InsertBefore = II;
         }
       }
-      GetElementPtrInst *GEP = GetElementPtrInst::Create(
-          Int8Ty, SSPtr, {ConstantInt::get(Int32Ty, Off)}, "",
-          InsertBefore->getIterator());
-      for (IntrinsicInst *D : Delete) {
-        D->removeFromParent();
-        D->deleteValue();
+      if (Off == 0) {
+        // A shadow stack offset of 0 is equivalent to the shadow stack's base
+        // address.
+        AI->replaceAllUsesWith(SSPtr);
+      } else {
+        auto *Slot = GetElementPtrInst::Create(Int8Ty, SSPtr,
+                                               {ConstantInt::get(Int32Ty, Off)},
+                                               "", InsertBefore->getIterator());
+        AI->replaceAllUsesWith(Slot);
+        if (InsertBefore != AI)
+          salvageDebugInfo(*Slot);
       }
 
-      AI->replaceAllUsesWith(GEP);
-      AI->removeFromParent();
-      AI->deleteValue();
-      Instructions.push_back(GEP);
+      for (IntrinsicInst *D : Delete)
+        D->eraseFromParent();
+      AI->eraseFromParent();
     }
-    return Instructions;
   }
 
   /// At each place the function can return, insert IR to restore the shadow
@@ -373,7 +374,7 @@ public:
     std::vector<ReturnInst *> MainRets;
     size_t SFrameSize = analyseFunction(*Main, DL, MainAllocas, MainRets);
     CallInst *Stack = insertMainPrologue(Main, SFrameSize);
-    auto MainGEPs = rewriteAllocas(nullptr, MainAllocas, Stack);
+    rewriteAllocas(nullptr, MainAllocas, Stack);
   }
 
   bool run(Module &M) {
