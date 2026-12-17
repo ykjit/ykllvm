@@ -245,6 +245,12 @@ void ModuleClonePass::prependTracingCheck(Function *F, Function *OptClone,
   CallInst *OptCall =
       NTBuilder.CreateCall(OptClone->getFunctionType(), OptClone, Args);
   OptCall->setTailCall(true);
+  // Stop LLVM from inlining (AOT) the opt clone into the unoptimised
+  // function. If it were inlined, its blocks would be part of a traceable
+  // function, so BasicBlockTracer would add tracing checks to them, even
+  // though they only run when we're not tracing. We mark the call, rather than
+  // the clone, so that opt clones can still be inlined into each other.
+  OptCall->addFnAttr(Attribute::NoInline);
   if (F->getReturnType()->isVoidTy())
     NTBuilder.CreateRetVoid();
   else
