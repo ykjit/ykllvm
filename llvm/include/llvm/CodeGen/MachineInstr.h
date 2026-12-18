@@ -125,7 +125,10 @@ public:
     SameSign = 1 << 21,      // Both operands have the same sign.
     InBounds = 1 << 22,      // Pointer arithmetic remains inbounds.
                              // Implies NoUSWrap.
-    LRSplit = 1 << 23        // Instruction for live range split.
+    LRSplit = 1 << 23,       // Instruction for live range split.
+    ZExtReload = 1 << 24     // Zero-extending load widened from a plain
+                             // stack reload. Used for yk additional location
+                             // analysis.
   };
 
 private:
