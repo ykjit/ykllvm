@@ -183,6 +183,18 @@ namespace {
       return PlaceholderKind == K;
     }
 
+    bool claimBoundPMFConversion() {
+      if (!isPlaceholder(BuiltinType::BoundMember) ||
+          !DestType->isFunctionPointerType() ||
+          !isa<BinaryOperator>(SrcExpr.get()->IgnoreParens()) ||
+          !Self.Context.getTargetInfo().getCXXABI().isItaniumFamily())
+        return false;
+
+      PlaceholderKind = (BuiltinType::Kind)0;
+      Kind = CK_BoundMemberFunctionToFunctionPointer;
+      return true;
+    }
+
     // Language specific cast restrictions for address spaces.
     void checkAddressSpaceCast(QualType SrcType, QualType DestType);
 
@@ -1262,6 +1274,9 @@ static unsigned int checkCastFunctionType(Sema &Self, const ExprResult &SrcExpr,
 /// like this:
 /// char *bytes = reinterpret_cast\<char*\>(int_ptr);
 void CastOperation::CheckReinterpretCast() {
+  if (claimBoundPMFConversion())
+    return;
+
   if (ValueKind == VK_PRValue && !isPlaceholder(BuiltinType::Overload))
     SrcExpr = Self.DefaultFunctionArrayLvalueConversion(SrcExpr.get());
   else
@@ -2757,6 +2772,9 @@ void CastOperation::CheckCXXCStyleCast(bool FunctionalStyle,
                                          ValueKind, BasePath);
       return;
     }
+
+    if (claimBoundPMFConversion())
+      return;
 
     checkNonOverloadPlaceholders();
     if (SrcExpr.isInvalid())
