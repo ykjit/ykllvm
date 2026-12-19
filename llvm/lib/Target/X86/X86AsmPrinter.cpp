@@ -69,7 +69,7 @@ X86AsmPrinter::X86AsmPrinter(TargetMachine &TM,
 // Primitive Helper Functions.
 //===----------------------------------------------------------------------===//
 
-const TargetInstrInfo *TII;
+const X86InstrInfo *TII;
 const TargetRegisterInfo *TRI;
 const MCRegisterInfo *MRI;
 
@@ -121,6 +121,9 @@ void processInstructions(
     std::map<const MachineInstr *, DisjointLocationSets> &StackmapSpillMaps
   ) {
   for (const MachineInstr &Instr : MBB->instrs()) {
+    if (Instr.isKill())
+      continue;
+
     // At each stackmap call, save the current mapping so it can later be
     // encoded in the stackmap when it is lowered.
     if (Instr.getOpcode() == TargetOpcode::STACKMAP || Instr.getOpcode() == TargetOpcode::PATCHPOINT) {
@@ -142,7 +145,7 @@ void processInstructions(
     // Copying a value from one register B to another A, creates a mapping from
     // A to B. If A is tracked by the stackmap, then B will also be tracked and
     // assigned the same value during deoptimisation.
-    if (Instr.isMoveReg()) {
+    if (Instr.isMoveReg() || TII->isZExtCopy(Instr)) {
       const MachineOperand Lhs = Instr.getOperand(0);
       const MachineOperand Rhs = Instr.getOperand(1);
       assert(Lhs.isReg() && "Is register.");
@@ -329,7 +332,7 @@ bool X86AsmPrinter::runOnMachineFunction(MachineFunction &MF) {
 
   // Analyse control flow to find out the location of register spills to the
   // stack or to other registers, so we can also encode those in stackmaps.
-  TII = MF.getSubtarget().getInstrInfo();
+  TII = Subtarget->getInstrInfo();
   DisjointLocationSets SpillMap;
   std::map<const MachineBasicBlock *, DisjointLocationSets> MBSpillMaps;
 

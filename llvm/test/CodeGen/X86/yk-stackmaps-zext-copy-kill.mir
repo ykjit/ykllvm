@@ -1,0 +1,34 @@
+# RUN: llc -mtriple=x86_64-- --yk-stackmap-add-locs -start-after=unpack-mi-bundles %s -o - | FileCheck %s
+
+# Checks that KILLs before and after a zero-extension copy don't stop it being
+# recorded in the stackmap: `rdi` (5) has `rbx` (3) as an extra location.
+#
+# `-start-after=unpack-mi-bundles` skips straight to the asm printer, where
+# the stackmap is built, so that earlier passes don't change the MIR below.
+
+# CHECK-LABEL: .long .Ltmp0-kill
+# The value is in `rdi` (5).
+# CHECK:      .short 5
+# CHECK-NEXT: .short 0
+# It has 1 extra location.
+# CHECK-NEXT: .short 1
+# The extra location is `rbx` (3).
+# CHECK-NEXT: .short 3
+
+--- |
+  declare void @f(i8)
+  define void @kill() { ret void }
+...
+---
+name: kill
+frameInfo:
+  hasPatchPoint: true
+body: |
+  bb.0:
+    $ebx = MOVZX32rm8 $rdi, 1, $noreg, 0, $noreg
+    $bl = KILL $bl, implicit killed $ebx
+    $edi = MOVZX32rr8 $bl
+    $dil = KILL $dil, implicit killed $edi
+    PATCHPOINT 1, 13, @f, 1, 0, $dil, $dil, 3, csr_64, implicit-def dead early-clobber $r11, implicit-def $rsp, implicit-def $ssp
+    RET64
+...
