@@ -167,6 +167,39 @@ public:
       Orig->eraseFromParent();
       Opt->setName(Name);
     }
+
+    // Unoptimised functions run their unoptimised body even when we're not
+    // tracing. If they have an opt clone, dispatch to it when we're
+    // not tracing. Address-taken functions already have a dispatch from
+    // ModuleClone.
+    //
+    // Before:
+    // ```
+    // int foo(int x) {
+    //   <original body>
+    // }
+    // ```
+    //
+    // After:
+    // ```
+    // int foo(int x) {
+    //   if (__yk_thread_tracing_state == 0)
+    //     return __yk_opt_foo(x);   // not tracing: take the opt path
+    //   <original body>
+    // }
+    // ```
+    for (Function &F : M) {
+      if (F.isDeclaration() || F.isVarArg() || F.hasAddressTaken() ||
+          F.hasFnAttribute(YK_OUTLINE_FNATTR) || containsControlPoint(F))
+        continue;
+      Function *Opt =
+          M.getFunction((Twine(YK_SWT_OPT_PREFIX) + F.getName()).str());
+      if (Opt && !Opt->isDeclaration() && Opt->getMetadata(YK_SWT_OPT_MD) &&
+          Opt->getFunctionType() == F.getFunctionType()) {
+        ModuleClonePass::prependTracingCheck(&F, Opt, M);
+        Changed = true;
+      }
+    }
     return Changed;
   }
 
