@@ -339,6 +339,10 @@ public:
   Register isStoreToStackSlotPostFE(const MachineInstr &MI,
                                     int &FrameIndex) const override;
 
+  /// Return true if `MI` zero-extends the low part of a register that already
+  /// holds that part zero-extended, i.e. if it copies that register.
+  bool isZExtCopy(const MachineInstr &MI) const;
+
   bool isReMaterializableImpl(const MachineInstr &MI) const override;
   void reMaterialize(MachineBasicBlock &MBB, MachineBasicBlock::iterator MI,
                      Register DestReg, unsigned SubIdx,

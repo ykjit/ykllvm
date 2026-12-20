@@ -147,21 +147,21 @@ public:
       // Remove the unconditional branch that splitBasicBlock created.
       OrigBB->getTerminator()->eraseFromParent();
 
-      // Create the "check" block for the tracing state check.
-      BasicBlock *CheckBB = BasicBlock::Create(
-          Context, OrigBB->getName() + YK_PROMOTE_CHECK_BB_SUFFIX, F,
-          ContinueBB);
+      // Where possible, we reuse `OrigBB`, creating a new block otherwise.
+      BasicBlock *CheckBB = OrigBB;
+      if (!OrigBB->empty() || OrigBB->isEntryBlock()) {
+        CheckBB = BasicBlock::Create(
+            Context, OrigBB->getName() + YK_PROMOTE_CHECK_BB_SUFFIX, F,
+            ContinueBB);
+        IRBuilder<>(OrigBB).CreateBr(CheckBB);
+      }
 
       // Create the "do_promote" block that contains the actual call.
       BasicBlock *DoPromoteBB = BasicBlock::Create(
           Context, OrigBB->getName() + YK_PROMOTE_BB_SUFFIX, F, ContinueBB);
 
-      // Add unconditional branch from OrigBB to CheckBB.
-      IRBuilder<> Builder(OrigBB);
-      Builder.CreateBr(CheckBB);
-
       // Build the tracing check in CheckBB.
-      Builder.SetInsertPoint(CheckBB);
+      IRBuilder<> Builder(CheckBB);
       LoadInst *TracingState = Builder.CreateLoad(I8Ty, ThreadTracingTL);
       Value *NotTracing =
           Builder.CreateICmpEQ(TracingState, ConstantInt::get(I8Ty, 0));

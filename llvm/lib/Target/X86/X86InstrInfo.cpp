@@ -742,6 +742,25 @@ Register X86InstrInfo::isStoreToStackSlotPostFE(const MachineInstr &MI,
   return Register();
 }
 
+bool X86InstrInfo::isZExtCopy(const MachineInstr &MI) const {
+  // Only 8-bit zero-extensions are currently supported.
+  if (MI.getOpcode() != X86::MOVZX32rr8)
+    return false;
+  const Register Src = MI.getOperand(1).getReg();
+  assert(X86::GR8RegClass.contains(Src) && "Only 8-bit sources are supported.");
+  assert(!X86::GR8_ABCD_HRegClass.contains(Src) &&
+         "Unexpected high-byte source.");
+  for (const MachineInstr *I = MI.getPrevNode(); I; I = I->getPrevNode()) {
+    if (I->isKill())
+      continue;
+    const Register Src32 = getX86SubSuperRegister(Src, 32);
+    if (I->modifiesRegister(Src32, &getRegisterInfo()))
+      return I->getOpcode() == X86::MOVZX32rm8 &&
+             I->getOperand(0).getReg() == Src32;
+  }
+  return false;
+}
+
 /// Return true if register is PIC base; i.e.g defined by X86::MOVPC32r.
 static bool regIsPICBase(Register BaseReg, const MachineRegisterInfo &MRI) {
   // Don't waste compile time scanning use-def chains of physregs.
