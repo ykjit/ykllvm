@@ -32,7 +32,7 @@ public:
   void removeIdemLoad(CallBase *);
   void removePromotionsAndDebugStrings(Function *);
   void updateCalls(std::map<Function *, Function *> &, Module &);
-  void prependTracingCheck(Function *, Function *, Module &);
+  static void prependTracingCheck(Function *, Function *, Module &);
 };
 
 // A special pass that runs vectorisation only on outlined functions that don't
