@@ -205,18 +205,16 @@ void ModuleClonePass::prependTracingCheck(Function *F, Function *OptClone,
   LLVMContext &Context = M.getContext();
   Type *I8Ty = Type::getInt8Ty(Context);
 
-  // Split after any leading allocas - these must stay in the entry block.
-  // OrigBody gets the remaining instructions.
+  // Split at the very first instruction. OrigEntry becomes an empty stub;
+  // OrigBody gets all the original instructions.
   BasicBlock &OrigEntry = F->getEntryBlock();
-  auto SplitPt = OrigEntry.begin();
-  while (isa<AllocaInst>(*SplitPt))
-    ++SplitPt;
-  BasicBlock *OrigBody = OrigEntry.splitBasicBlock(SplitPt, "orig_body");
+  BasicBlock *OrigBody =
+      OrigEntry.splitBasicBlock(&OrigEntry.front(), "orig_body");
 
   // Remove the unconditional branch that splitBasicBlock inserted.
   OrigEntry.getTerminator()->eraseFromParent();
 
-  // Build the dispatch logic at the end of the original entry block.
+  // Build the dispatch logic in the (now empty) original entry block.
   IRBuilder<> Builder(&OrigEntry);
   GlobalVariable *TracingStateTL = getOrCreateThreadTracingState(M);
   LoadInst *State = Builder.CreateLoad(I8Ty, TracingStateTL, "tracing_state");

@@ -4,7 +4,6 @@
 ; address-taken call their opt clone when we're not tracing.
 
 ; CHECK-LABEL: define i32 @f(i32 %x)
-; CHECK-NEXT: %a = alloca i32
 ; CHECK-NEXT: %tracing_state = load i8, ptr @__yk_thread_tracing_state
 ; CHECK-NEXT: %not_tracing = icmp eq i8 %tracing_state, 0
 ; CHECK-NEXT: br i1 %not_tracing, label %not_tracing{{.*}}, label %orig_body
@@ -12,6 +11,7 @@
 ; CHECK-NEXT: %{{.*}} = tail call i32 @__yk_opt_f(i32 %x) #[[NOINLINE:[0-9]+]]
 ; CHECK-NEXT: ret i32
 ; CHECK: orig_body:
+; CHECK-NEXT: %a = alloca i32
 ; CHECK-NEXT: store i32 %x, ptr %a
 
 ; The control point function is never dispatched.
